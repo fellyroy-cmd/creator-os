@@ -208,6 +208,24 @@ def main():
         # no such thing as "removing" words between chunks — so it's rejected the same way.
         parser.error(f"--overlap-words cannot be negative (got {args.overlap_words}).")
 
+    if args.overlap_words >= args.words_per_chunk:
+        # chunk_words()'s step size is max(words_per_chunk - overlap_words, 1), so once overlap
+        # reaches words_per_chunk that subtraction goes to zero or negative and silently clamps
+        # to a 1-word step instead of erroring. The result looks fine at a glance (every chunk is
+        # still words_per_chunk long, "Wrote N passage(s)" still prints) but N is enormous and
+        # almost every passage is a near-duplicate of its neighbour shifted by one word — a
+        # 1,000-word transcript that would normally make ~6 passages makes ~780 of them. That
+        # bloats index.jsonl for no benefit and buries search() in redundant near-identical
+        # matches. A clear, immediate error beats a technically-valid overlap silently producing
+        # a useless, bloated index.
+        parser.error(
+            f"--overlap-words ({args.overlap_words}) must be smaller than --words-per-chunk "
+            f"({args.words_per_chunk}), or chunks barely move forward and the index balloons "
+            f"with near-duplicate passages. Try an overlap well under the chunk size, e.g. "
+            f"--words-per-chunk {args.words_per_chunk} --overlap-words "
+            f"{max(args.words_per_chunk // 5, 1)}."
+        )
+
     if not TRANSCRIPTS_DIR.exists():
         print(f"No {TRANSCRIPTS_DIR.relative_to(ROOT)} folder yet. Create it and add your transcripts "
               f"(.txt, .md, .vtt or .srt) — see skills/chat-with-channel/references/ingest-setup.md.")
