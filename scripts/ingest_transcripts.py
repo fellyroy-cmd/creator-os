@@ -112,6 +112,21 @@ def find_transcript_files() -> list[Path]:
     )
 
 
+def find_duplicate_stems(files: list[Path]) -> dict[str, list[Path]]:
+    """Group files that share the same name once the extension is dropped (the "source" field).
+
+    "source" (and the passage "id" built from it) comes from path.stem — the filename without
+    its extension — so "ep12.txt" and "ep12.vtt" both become source "ep12". That's a real
+    situation, not a hypothetical one: a creator re-exports captions for a video they already
+    had a plain-text transcript for, or keeps both the raw .srt export and a cleaned-up .md
+    version. Returns only the stems with more than one file, each mapped to its colliding paths.
+    """
+    by_stem: dict[str, list[Path]] = {}
+    for path in files:
+        by_stem.setdefault(path.stem, []).append(path)
+    return {stem: paths for stem, paths in by_stem.items() if len(paths) > 1}
+
+
 def check_staleness() -> tuple[bool, str]:
     """Compare index.jsonl's age and sources against what's in content/transcripts/ right now.
 
@@ -230,6 +245,25 @@ def main():
         print(f"No {TRANSCRIPTS_DIR.relative_to(ROOT)} folder yet. Create it and add your transcripts "
               f"(.txt, .md, .vtt or .srt) — see skills/chat-with-channel/references/ingest-setup.md.")
         sys.exit(1)
+
+    duplicates = find_duplicate_stems(find_transcript_files())
+    if duplicates:
+        # Without this check, two files with the same name and different extensions (e.g.
+        # "ep12.txt" and "ep12.vtt") both become source "ep12" — build_index() silently merges
+        # them into one shared id/source namespace (duplicate, non-unique passage ids like
+        # "ep12#1" appearing twice with different text), file_count under-reports how many
+        # files were actually read, and --check can miss a real deletion entirely if a same-stem
+        # sibling is still on disk. A clear, immediate error beats a silently merged index.
+        lines = [
+            f"  {stem}: {', '.join(p.name for p in sorted(paths))}"
+            for stem, paths in sorted(duplicates.items())
+        ]
+        parser.error(
+            "these transcript files share a name (only the extension differs), so they'd "
+            "collide in the index under the same source:\n" + "\n".join(lines) +
+            "\nRename one of each pair (e.g. \"ep12-captions.vtt\") so every file has a unique "
+            "name, then run this again."
+        )
 
     if args.check:
         is_stale, message = check_staleness()
