@@ -51,6 +51,38 @@ class TestStripCaptions(unittest.TestCase):
         self.assertEqual(text, "")
         self.assertIsNone(first_timestamp)
 
+    def test_spoken_bare_number_followed_by_timestamp_is_kept_not_dropped(self):
+        # A real cue number is a standalone digit line immediately followed by a timestamp
+        # line. But spoken content can *also* be a bare number on its own line — a creator
+        # saying a year, a price, or a step number — and that line is ALSO immediately
+        # followed by the next cue's timestamp line. Without a lookahead, strip_captions
+        # can't tell the two apart and silently drops the spoken number.
+        srt = (
+            "1\n00:00:00,000 --> 00:00:02,000\nWelcome back everyone\n\n"
+            "2\n00:00:02,000 --> 00:00:04,500\n2026\n\n"
+            "3\n00:00:04,500 --> 00:00:06,000\nis going to be a huge year for AI\n"
+        )
+        text, _ = strip_captions(srt)
+        self.assertEqual(text, "Welcome back everyone 2026 is going to be a huge year for AI")
+
+    def test_spoken_bare_number_with_nothing_after_it_is_kept(self):
+        # A bare-number line at the very end of the file has no following line at all, so it
+        # can't be confirmed as a cue number — it must be spoken content.
+        srt = "1\n00:00:00,000 --> 00:00:02,000\nAnd the final score was\n\n2\n00:00:02,000 --> 00:00:04,000\n42\n"
+        text, _ = strip_captions(srt)
+        self.assertEqual(text, "And the final score was 42")
+
+    def test_real_cue_numbers_still_stripped(self):
+        # The lookahead must not break the original, common case: a genuine cue sequence
+        # number immediately followed by its timestamp line is still dropped.
+        vtt = (
+            "WEBVTT\n\n"
+            "1\n00:00:00.000 --> 00:00:02.000\nHey everyone, welcome back.\n\n"
+            "2\n00:00:02.000 --> 00:00:04.500\nToday we're talking about pricing.\n"
+        )
+        text, _ = strip_captions(vtt)
+        self.assertEqual(text, "Hey everyone, welcome back. Today we're talking about pricing.")
+
 
 class TestChunkWords(unittest.TestCase):
     def test_empty_word_list_gives_no_chunks(self):

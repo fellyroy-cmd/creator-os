@@ -61,12 +61,26 @@ def strip_captions(text: str) -> tuple[str, str | None]:
     """
     first_timestamp = None
     lines = []
-    for raw_line in text.splitlines():
+    raw_lines = text.splitlines()
+    for index, raw_line in enumerate(raw_lines):
         line = raw_line.strip()
         if not line or line == "WEBVTT":
             continue
+        # A real cue number is a standalone digit line immediately followed by a timestamp
+        # line (SRT numbers every cue; some .vtt exports do too). Checking the next line
+        # before dropping this one matters because spoken content can *also* be a bare
+        # number on its own line — a creator saying a year ("2026"), a price, a step number
+        # or a countdown — and without the lookahead that word silently disappears from the
+        # transcript instead of being indexed, which is worse than keeping a stray cue number
+        # (a rare case, since real cue numbers are already filtered out whenever they do
+        # precede a timestamp).
         if CUE_NUMBER_LINE.match(line):
-            continue
+            next_line = next(
+                (candidate.strip() for candidate in raw_lines[index + 1:] if candidate.strip()),
+                "",
+            )
+            if TIMESTAMP_LINE.match(next_line):
+                continue
         match = TIMESTAMP_LINE.match(line)
         if match:
             if first_timestamp is None:
