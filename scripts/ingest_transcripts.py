@@ -166,12 +166,26 @@ def check_staleness() -> tuple[bool, str]:
     indexed_sources = set()
     total_words = 0
     with INDEX_PATH.open("r", encoding="utf-8") as handle:
-        for line in handle:
+        for line_number, line in enumerate(handle, start=1):
             line = line.strip()
             if line:
-                passage = json.loads(line)
-                indexed_sources.add(passage["source"])
-                total_words += len(passage["text"].split())
+                # index.jsonl is written with a plain open("w"), not an atomic write, so a
+                # killed process, a full disk, or a Ctrl+C mid-write can leave a truncated last
+                # line on disk. Without this try/except, json.loads() raises a raw
+                # JSONDecodeError straight out of this function and --check crashes with a
+                # Python traceback instead of a message that tells the creator what's wrong and
+                # how to fix it — a corrupted index genuinely counts as "stale": it needs a
+                # rebuild either way, so report that instead of failing to even report anything.
+                try:
+                    passage = json.loads(line)
+                    indexed_sources.add(passage["source"])
+                    total_words += len(passage["text"].split())
+                except json.JSONDecodeError as error:
+                    return True, (
+                        f"Index is corrupted (invalid JSON on line {line_number} of "
+                        f"{INDEX_PATH.relative_to(ROOT)}: {error}). Re-run without --check to "
+                        f"rebuild it from your transcripts."
+                    )
     current_sources = {p.stem for p in files}
     removed = sorted(indexed_sources - current_sources)
 

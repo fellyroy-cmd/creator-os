@@ -57,15 +57,30 @@ def keywords(text: str) -> list[str]:
 
 
 def load_passages() -> list[dict]:
-    """Read every passage record from index.jsonl, or [] if it doesn't exist yet."""
+    """Read every passage record from index.jsonl, or [] if it doesn't exist yet.
+
+    Raises ValueError with the file and line number if a line isn't valid JSON — this can
+    genuinely happen (ingest_transcripts.py writes index.jsonl with a plain open("w"), not an
+    atomic write, so a killed process, a full disk, or a Ctrl+C mid-write leaves a truncated
+    last line on disk) and the old behaviour let json.loads() raise a raw JSONDecodeError
+    straight out of this function, crashing main() with a Python traceback instead of a message
+    that tells the creator what's wrong and how to fix it (re-run ingest_transcripts.py).
+    """
     if not INDEX_PATH.exists():
         return []
     passages = []
     with INDEX_PATH.open("r", encoding="utf-8") as handle:
-        for line in handle:
+        for line_number, line in enumerate(handle, start=1):
             line = line.strip()
             if line:
-                passages.append(json.loads(line))
+                try:
+                    passages.append(json.loads(line))
+                except json.JSONDecodeError as error:
+                    raise ValueError(
+                        f"{INDEX_PATH.relative_to(ROOT)} is corrupted (invalid JSON on line "
+                        f"{line_number}: {error}). Re-run scripts/ingest_transcripts.py to "
+                        f"rebuild it from your transcripts."
+                    ) from error
     return passages
 
 
@@ -195,7 +210,11 @@ def main():
               f"scripts/ingest_transcripts.py first to build one from your transcripts.")
         sys.exit(1)
 
-    results = search(args.query, args.top)
+    try:
+        results = search(args.query, args.top)
+    except ValueError as error:
+        print(error)
+        sys.exit(1)
 
     if args.json:
         print(json.dumps(results, ensure_ascii=False, indent=2))
