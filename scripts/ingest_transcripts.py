@@ -56,15 +56,31 @@ FIRST_TIMESTAMP = re.compile(r"(\d{2}:\d{2}:\d{2})")
 def strip_captions(text: str) -> tuple[str, str | None]:
     """Turn .vtt/.srt caption text into plain prose, plus the first timestamp seen (or None).
 
-    Drops the WEBVTT header, cue numbers, timestamp lines and caption styling tags
-    (like <c> or <00:00:01.500>), then joins what's left into one block of text.
+    Drops the WEBVTT header, cue numbers, timestamp lines, NOTE comment blocks and caption
+    styling tags (like <c> or <00:00:01.500>), then joins what's left into one block of text.
     """
     first_timestamp = None
     lines = []
     raw_lines = text.splitlines()
+    in_note_block = False
     for index, raw_line in enumerate(raw_lines):
         line = raw_line.strip()
-        if not line or line == "WEBVTT":
+        if not line:
+            # A blank line always ends a NOTE block (per the WebVTT spec, a comment can span
+            # multiple lines but never contains a blank line itself).
+            in_note_block = False
+            continue
+        if in_note_block:
+            continue
+        if line == "WEBVTT":
+            continue
+        # NOTE is a standard WebVTT comment block — "ignored by the parser" per spec, used by
+        # some export tools to leave notes in the file (e.g. who generated it). It starts with
+        # a line that's exactly "NOTE" or starts with "NOTE " and runs until the next blank
+        # line, same as every other caption-only line here it has nothing to do with what the
+        # creator actually said, so without this it got indexed as if it were spoken content.
+        if line == "NOTE" or line.startswith("NOTE "):
+            in_note_block = True
             continue
         # A real cue number is a standalone digit line immediately followed by a timestamp
         # line (SRT numbers every cue; some .vtt exports do too). Checking the next line

@@ -83,6 +83,48 @@ class TestStripCaptions(unittest.TestCase):
         text, _ = strip_captions(vtt)
         self.assertEqual(text, "Hey everyone, welcome back. Today we're talking about pricing.")
 
+    def test_multiline_note_block_is_dropped_not_indexed_as_speech(self):
+        # NOTE is a standard WebVTT comment block ("ignored by the parser" per the spec), used
+        # by some export tools to leave notes in the file. It can span multiple lines, ending
+        # at the next blank line. Without handling it, this text gets indexed as if the creator
+        # said it on camera.
+        vtt = (
+            "WEBVTT\n\n"
+            "NOTE\n"
+            "This is a multi-line\n"
+            "comment block from the export tool\n\n"
+            "1\n00:00:00.000 --> 00:00:02.000\nHey everyone, welcome back.\n"
+        )
+        text, _ = strip_captions(vtt)
+        self.assertEqual(text, "Hey everyone, welcome back.")
+
+    def test_single_line_note_block_is_dropped(self):
+        vtt = (
+            "WEBVTT\n\n"
+            "1\n00:00:00.000 --> 00:00:02.000\nHey everyone, welcome back.\n\n"
+            "NOTE this one is inline single-line\n\n"
+            "2\n00:00:02.000 --> 00:00:04.500\nToday we talk pricing.\n"
+        )
+        text, _ = strip_captions(vtt)
+        self.assertEqual(text, "Hey everyone, welcome back. Today we talk pricing.")
+
+    def test_note_block_at_end_of_file_with_no_trailing_blank_line_is_dropped(self):
+        vtt = (
+            "WEBVTT\n\n"
+            "1\n00:00:00.000 --> 00:00:02.000\nHello there.\n\n"
+            "NOTE\nexported by caption-tool v2\n"
+        )
+        text, _ = strip_captions(vtt)
+        self.assertEqual(text, "Hello there.")
+
+    def test_spoken_word_starting_with_note_is_not_mistaken_for_a_comment_block(self):
+        # Only an exact "NOTE" line, or one starting with "NOTE " (a space), starts a comment
+        # block per spec — a spoken word that happens to start with those letters, like
+        # "NOTEBOOK", must still be indexed as content.
+        vtt = "WEBVTT\n\n1\n00:00:00.000 --> 00:00:02.000\nNOTEBOOK computers are great.\n"
+        text, _ = strip_captions(vtt)
+        self.assertEqual(text, "NOTEBOOK computers are great.")
+
 
 class TestChunkWords(unittest.TestCase):
     def test_empty_word_list_gives_no_chunks(self):
