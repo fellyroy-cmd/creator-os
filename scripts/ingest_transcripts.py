@@ -56,23 +56,35 @@ FIRST_TIMESTAMP = re.compile(r"(\d{2}:\d{2}:\d{2})")
 def strip_captions(text: str) -> tuple[str, str | None]:
     """Turn .vtt/.srt caption text into plain prose, plus the first timestamp seen (or None).
 
-    Drops the WEBVTT header, cue numbers, timestamp lines, NOTE comment blocks and caption
-    styling tags (like <c> or <00:00:01.500>), then joins what's left into one block of text.
+    Drops the WEBVTT header block, cue numbers, timestamp lines, NOTE comment blocks and
+    caption styling tags (like <c> or <00:00:01.500>), then joins what's left into one block
+    of text.
     """
     first_timestamp = None
     lines = []
     raw_lines = text.splitlines()
     in_note_block = False
+    # The WEBVTT header is a *block*, not one line: per spec the file's very first line is
+    # "WEBVTT" optionally followed by a space/tab and a title/signature (e.g.
+    # "WEBVTT - Episode 12"), and that can be followed by metadata lines (YouTube's own
+    # "Download captions" export always writes "Kind: captions" and "Language: en" right
+    # after it) that run until the first blank line, same shape as a NOTE block. Before this,
+    # only a bare "WEBVTT" line was dropped — the signature-line form and every metadata line
+    # after it sailed straight through and got indexed as if the creator had said them.
+    in_header_block = bool(raw_lines) and (
+        raw_lines[0].strip() == "WEBVTT" or raw_lines[0].strip().startswith("WEBVTT ")
+    )
     for index, raw_line in enumerate(raw_lines):
         line = raw_line.strip()
         if not line:
-            # A blank line always ends a NOTE block (per the WebVTT spec, a comment can span
-            # multiple lines but never contains a blank line itself).
+            # A blank line always ends a NOTE block or the header block (per spec, neither
+            # ever contains a blank line itself).
             in_note_block = False
+            in_header_block = False
+            continue
+        if in_header_block:
             continue
         if in_note_block:
-            continue
-        if line == "WEBVTT":
             continue
         # NOTE is a standard WebVTT comment block — "ignored by the parser" per spec, used by
         # some export tools to leave notes in the file (e.g. who generated it). It starts with

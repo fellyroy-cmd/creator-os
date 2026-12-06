@@ -125,8 +125,50 @@ class TestStripCaptions(unittest.TestCase):
         text, _ = strip_captions(vtt)
         self.assertEqual(text, "NOTEBOOK computers are great.")
 
+    def test_youtube_header_metadata_lines_are_dropped_not_indexed_as_speech(self):
+        # Every real YouTube "Download captions" .vtt starts with "WEBVTT" immediately
+        # followed by metadata lines ("Kind: captions", "Language: en") before the first
+        # blank line — the header is a block, not one line. Without handling this, those
+        # two lines got fused straight into the transcript as if the creator said them.
+        vtt = (
+            "WEBVTT\n"
+            "Kind: captions\n"
+            "Language: en\n\n"
+            "00:00:00.000 --> 00:00:02.000\n"
+            "Hey everyone, welcome back.\n\n"
+            "00:00:02.000 --> 00:00:04.500\n"
+            "Today we talk pricing.\n"
+        )
+        text, _ = strip_captions(vtt)
+        self.assertEqual(text, "Hey everyone, welcome back. Today we talk pricing.")
+
+    def test_webvtt_signature_line_with_title_is_dropped(self):
+        # Per spec, "WEBVTT" can be followed on the same line by a space/tab and a
+        # title/signature, e.g. "WEBVTT - Episode 12" or "WEBVTT Kind: captions". A bare
+        # `line == "WEBVTT"` check misses this form entirely.
+        vtt = "WEBVTT - Episode 12\n\n00:00:00.000 --> 00:00:02.000\nHello there.\n"
+        text, _ = strip_captions(vtt)
+        self.assertEqual(text, "Hello there.")
+
+    def test_header_block_ends_at_first_blank_line_real_content_after_still_kept(self):
+        # Guard against overreaching: the header block must only cover the very start of the
+        # file, up to the first blank line — it must not act like a second NOTE-style filter
+        # that could swallow unrelated later lines. This is the existing no-timestamp test's
+        # shape, just confirming the header-block change didn't touch what comes after it.
+        text, first_timestamp = strip_captions("WEBVTT\n\njust some text with no cue lines\n")
+        self.assertEqual(text, "just some text with no cue lines")
+        self.assertIsNone(first_timestamp)
+
+    def test_srt_with_no_webvtt_line_is_unaffected_by_header_handling(self):
+        # SRT files never start with "WEBVTT" at all — the header-block flag must start
+        # False for them and never accidentally trigger.
+        srt = "1\n00:00:00,000 --> 00:00:02,000\nHey everyone, welcome back.\n"
+        text, _ = strip_captions(srt)
+        self.assertEqual(text, "Hey everyone, welcome back.")
+
 
 class TestChunkWords(unittest.TestCase):
+
     def test_empty_word_list_gives_no_chunks(self):
         self.assertEqual(chunk_words([], words_per_chunk=5, overlap_words=1), [])
 
