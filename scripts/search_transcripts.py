@@ -176,6 +176,19 @@ def search(query: str, top: int = 5) -> list[dict]:
 
 
 def main():
+    # A passage's preview text printed below (line ~235) comes straight from the creator's own
+    # transcript, not from this script's own strings - and transcripts routinely carry characters
+    # Windows' default console encoding (cp1252) can't print: an em dash from a pasted YouTube
+    # transcript, a curly quote, an accented name, an emoji. Same fix as answer_question.py:
+    # reconfigure stdout to UTF-8 before anything is printed, including argparse's own -h text
+    # (which is why this runs before ArgumentParser is even constructed). Wrapped in try/except
+    # because reconfigure() doesn't exist on very old Python or certain non-standard stdout
+    # streams - falling through silently there is fine, since this is a display improvement, not
+    # something a result's correctness depends on.
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except AttributeError:
+        pass
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("query", help="the question to search for, in quotes")
     parser.add_argument("--top", type=int, default=5, help="how many passages to return (default 5)")
@@ -230,7 +243,9 @@ def main():
         where = passage["source"]
         if passage.get("timestamp"):
             where += f" (~{passage['timestamp']})"
-        print(f"{rank}. [{passage['score']}] {where} — chunk {passage['chunk']}")
+        # Plain hyphen, not an em dash: belt-and-suspenders for the rare case reconfigure() above
+        # no-ops (very old Python / non-standard stdout) - cp1252 can't print U+2014 either way.
+        print(f"{rank}. [{passage['score']}] {where} - chunk {passage['chunk']}")
         preview = passage["text"][:160] + ("..." if len(passage["text"]) > 160 else "")
         print(f"   \"{preview}\"\n")
 

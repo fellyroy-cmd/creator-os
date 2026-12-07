@@ -240,7 +240,9 @@ def build_index(words_per_chunk: int, overlap_words: int) -> list[dict]:
         text, timestamp = load_transcript(path)
         words = text.split()
         if not words:
-            print(f"Warning: {path.name} has no text to index (empty file?) — skipping.")
+            # Plain hyphen, not an em dash: belt-and-suspenders for the rare case reconfigure()
+            # above no-ops (very old Python / non-standard stdout) - cp1252 can't print U+2014.
+            print(f"Warning: {path.name} has no text to index (empty file?) - skipping.")
             continue
         for chunk_number, chunk in enumerate(chunk_words(words, words_per_chunk, overlap_words), start=1):
             passages.append({
@@ -254,6 +256,18 @@ def build_index(words_per_chunk: int, overlap_words: int) -> list[dict]:
 
 
 def main():
+    # The warning below (line ~243) can print a creator's own filename, and messages elsewhere in
+    # this function reference their transcripts folder - both can carry characters Windows' default
+    # console encoding (cp1252) can't print: an em dash, a curly quote, an accented name, an emoji.
+    # Same fix as answer_question.py / search_transcripts.py: reconfigure stdout to UTF-8 before
+    # anything is printed, including argparse's own -h text (which is why this runs before
+    # ArgumentParser is even constructed). Wrapped in try/except because reconfigure() doesn't
+    # exist on very old Python or certain non-standard stdout streams - falling through silently
+    # there is fine, since this is a display improvement, not something correctness depends on.
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except AttributeError:
+        pass
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--words-per-chunk", type=int, default=220,
                          help="words per passage (default 220, roughly 90 seconds of talking)")
