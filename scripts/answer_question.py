@@ -194,6 +194,19 @@ def answer(query: str, top: int = 5, smart: bool = False) -> dict:
 
 
 def main():
+    # The quoted text printed here comes straight from the creator's own transcript, not from
+    # this script's own strings - and transcripts routinely carry characters Windows' default
+    # console encoding (cp1252) can't print: an em dash from a pasted YouTube transcript, a
+    # curly quote, an accented name, an emoji. Using the hyphen instead of an em dash in this
+    # script's own text (see stitch_answer) only fixed half the problem; reconfiguring stdout to
+    # UTF-8 fixes the other half, for every character in every creator's actual words, including
+    # --json output. Wrapped in try/except because reconfigure() doesn't exist on very old Python
+    # or certain non-standard stdout streams - falling through silently there is fine, since this
+    # is a display improvement, not something the answer's correctness depends on.
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except AttributeError:
+        pass
     load_env()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("query", help="the question to answer, in quotes")

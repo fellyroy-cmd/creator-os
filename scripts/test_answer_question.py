@@ -104,6 +104,21 @@ class TestStitchAnswer(unittest.TestCase):
         no_match_result = stitch_answer("nothing matches this", [])
         self.assertNotIn("—", no_match_result)
 
+    def test_preserves_special_characters_inside_a_creators_own_quote(self):
+        # Unlike this script's own strings (forced to plain hyphens above), a creator's actual
+        # transcript text is never rewritten - a pasted YouTube transcript can genuinely contain
+        # an em dash, curly quotes, or an emoji (ingest-setup.md tells creators to copy-paste from
+        # YouTube's transcript panel, which is exactly how curly punctuation gets in). This checks
+        # that text is passed through byte-for-byte, not stripped or substituted - printing it
+        # safely on every platform is main()'s job (stdout reconfigured to UTF-8), not this
+        # function's.
+        passage_with_special_chars = {
+            **PRICING_PASSAGE,
+            "text": "I don’t think pricing is hard — it just takes practice.",
+        }
+        result = stitch_answer("pricing", [passage_with_special_chars])
+        self.assertIn(passage_with_special_chars["text"], result)
+
 
 class TestSmartAnswerFallback(unittest.TestCase):
     def setUp(self):
