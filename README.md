@@ -88,7 +88,9 @@ It checks the index for staleness automatically before every answer; see
 [`skills/chat-with-channel/references/scheduling.md`](skills/chat-with-channel/references/scheduling.md) if you'd
 rather it rebuild on a timer instead. Keyword search today; see
 [`skills/chat-with-channel/references/ingest-setup.md`](skills/chat-with-channel/references/ingest-setup.md)
-for setup and what's planned next (meaning-based search).
+for setup and what's planned next (meaning-based search). Answers are quoted word-for-word from your own
+transcripts by default, free, no API key — set `ANTHROPIC_API_KEY` in your own `.env` if you'd rather it
+phrase the answer as a natural sentence instead of stitched quotes (optional, falls back automatically if unset).
 
 Want one of these sooner, or have a better idea? [Open an issue](../../issues).
 

@@ -39,22 +39,32 @@ Keep the top 3–6 results the script returns. If it reports no matches at all, 
 rather than stretching a loosely-related passage into an answer.
 
 ## Step 2: Answer from the passages, cited
-Write the answer using only what the passages say. Shape:
+Run `python scripts/answer_question.py "<the creator's question>" --json`. It takes the same passages Step 1
+found, keeps the single best one per source video (so three overlapping chunks from the same video don't all
+get quoted), and writes a cited answer two ways:
+
+- **By default:** stitches the kept passages into quotes, word-for-word from the index — nothing paraphrased,
+  so it can't drift from what the creator actually said.
+- **With `--smart`** (only if the creator has set `ANTHROPIC_API_KEY` in their own `.env` — optional, never
+  required): asks Claude to phrase the same passages as a natural 1–3 sentence answer, still grounded only in
+  what was given. If the key is missing or the call fails, it falls back to the plain quoted version
+  automatically — the creator never sees an error for skipping this.
+
+Use the script's output as the answer. Present it in this shape:
 
 ```
-**[Direct answer in 1-3 sentences, in the creator's own words where possible]**
+**[The script's answer]**
 
 Said in:
-- *"[short quote or paraphrase]"* — [source video name]#[chunk] [timestamp if available]
-- *"[short quote or paraphrase]"* — [source video name]#[chunk] [timestamp if available]
+- *"[quote]"* — [source]#[chunk] [timestamp if available]
 ```
 
-If the passages disagree with each other (the creator's take changed over time), say so and note which is
-more recent if the filenames suggest a date.
+(the script's `"sources"` field in `--json` mode lists exactly these.) If the passages disagree with each
+other (the creator's take changed over time), say so and note which is more recent if the filenames suggest
+a date — the script doesn't attempt this, that judgment call stays with you.
 
-If nothing in the index covers the question: "You haven't said anything about that in an indexed video yet
-— might be a good topic for a new one." Don't answer anyway from general AI knowledge; that defeats the point
-of a tool that's supposed to only know what the creator actually said.
+If the script reports nothing matched: pass that message straight through. Don't answer anyway from general
+AI knowledge; that defeats the point of a tool that's supposed to only know what the creator actually said.
 
 ## Step 3: Offer the obvious follow-up
 If the question sounds like it's for content ("what's my take on X") rather than just curiosity, offer: "Want

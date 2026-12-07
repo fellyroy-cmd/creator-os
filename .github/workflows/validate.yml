@@ -16,3 +16,4 @@ jobs:
       - run: python scripts/test_search_transcripts.py
       - run: python scripts/test_ingest_transcripts.py
       - run: python scripts/test_send_alert.py
+      - run: python scripts/test_answer_question.py

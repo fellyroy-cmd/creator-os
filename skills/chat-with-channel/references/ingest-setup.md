@@ -63,13 +63,27 @@ Run `/creator-os:chat-with-channel` and ask a real question — "what's my take 
 source video and (if the file had timestamps) roughly where to find it.
 
 Behind the scenes, the skill calls `python scripts/search_transcripts.py "<your question>"` to find the
-matching passages — you can also run this yourself straight from the terminal if you just want to see the
-raw matches:
+matching passages, then `python scripts/answer_question.py "<your question>"` to turn them into a cited
+answer — you can also run either yourself straight from the terminal if you just want to see the raw matches
+or the answer:
 
 ```
 python scripts/search_transcripts.py "what's my take on pricing a first sponsorship"
 python scripts/search_transcripts.py "ai editing tools" --top 3
+python scripts/answer_question.py "what's my take on pricing a first sponsorship"
 ```
+
+By default the answer is stitched word-for-word from your own transcripts — no paid API, nothing leaves
+your computer. If you'd rather it read as one natural sentence or two instead of quotes, set
+`ANTHROPIC_API_KEY=...` in your own `.env` and add `--smart`:
+
+```
+python scripts/answer_question.py "what's my take on pricing a first sponsorship" --smart
+```
+
+This is entirely optional — leave it unset and everything still works, just with quotes instead of a
+rephrased summary. If the key is missing or the call fails for any reason, it falls back to the quoted
+version automatically rather than erroring.
 
 ## Privacy
 
