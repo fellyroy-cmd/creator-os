@@ -123,12 +123,46 @@ def strip_captions(text: str) -> tuple[str, str | None]:
     return " ".join(lines), first_timestamp
 
 
+def decode_transcript(raw: bytes) -> tuple[str, bool]:
+    """Decode a transcript file's raw bytes, returning (text, used_fallback_encoding).
+
+    Most creators' own text editors save as UTF-8, but a very common real case doesn't:
+    pasting a YouTube transcript into Windows Notepad and hitting Save writes ANSI
+    (Windows-1252) by default, not UTF-8, in anything but the newest Notepad builds. Reading
+    that file as UTF-8 with errors="replace" (the old behaviour here) didn't crash — it
+    silently turned every curly quote, em dash and accented character into "�", corrupting
+    the creator's own words with no warning at all. That's the opposite of this tool's one
+    job: answer in the creator's own exact words, cited, never altered.
+
+    Tries utf-8-sig first (this also strips the byte-order-mark Notepad adds when it saves
+    "as UTF-8" — same Windows-creator story, for free). Falls back to cp1252 only on an actual
+    decode failure, not by guessing — a genuinely UTF-8 file that happens to contain a literal
+    "�" character must decode as UTF-8 and stay untouched. cp1252 itself is given
+    errors="replace" as a last-resort backstop: a handful of byte values (0x81, 0x8d, 0x8f,
+    0x90, 0x9d) aren't defined in cp1252 either, and a creator's file being slightly corrupt
+    shouldn't crash the whole ingest run — it should still index what it safely can.
+    """
+    try:
+        return raw.decode("utf-8-sig"), False
+    except UnicodeDecodeError:
+        return raw.decode("cp1252", errors="replace"), True
+
+
 def load_transcript(path: Path) -> tuple[str, str | None]:
-    """Read one transcript file, return (plain_text, first_timestamp_or_None)."""
-    raw = path.read_text(encoding="utf-8", errors="replace")
+    """Read one transcript file, return (plain_text, first_timestamp_or_None).
+
+    Prints a warning (not silent) if the file wasn't valid UTF-8 and had to be read as
+    Windows-1252 instead — see decode_transcript for why that matters.
+    """
+    text, used_fallback = decode_transcript(path.read_bytes())
+    if used_fallback:
+        print(
+            f"Warning: {path.name} wasn't valid UTF-8 - read it as Windows-1252 instead. "
+            f"If any words look wrong in the index, re-save this file as UTF-8 and re-run."
+        )
     if path.suffix.lower() in (".vtt", ".srt"):
-        return strip_captions(raw)
-    return " ".join(raw.split()), None
+        return strip_captions(text)
+    return " ".join(text.split()), None
 
 
 def chunk_words(words: list[str], words_per_chunk: int, overlap_words: int) -> list[list[str]]:

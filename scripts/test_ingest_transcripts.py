@@ -12,7 +12,7 @@ Run: python scripts/test_ingest_transcripts.py
 """
 import unittest
 
-from ingest_transcripts import chunk_words, strip_captions
+from ingest_transcripts import chunk_words, decode_transcript, strip_captions
 
 
 class TestStripCaptions(unittest.TestCase):
@@ -165,6 +165,46 @@ class TestStripCaptions(unittest.TestCase):
         srt = "1\n00:00:00,000 --> 00:00:02,000\nHey everyone, welcome back.\n"
         text, _ = strip_captions(srt)
         self.assertEqual(text, "Hey everyone, welcome back.")
+
+
+class TestDecodeTranscript(unittest.TestCase):
+    def test_valid_utf8_decodes_unchanged_no_fallback(self):
+        # The common case (most editors save UTF-8 already) must not trigger the fallback
+        # path at all, and must come back byte-for-byte as written, special characters
+        # included — a false "needed cp1252" here would mean this function doesn't actually
+        # tell the two cases apart.
+        raw = "café — it's great, 100% real".encode("utf-8")
+        text, used_fallback = decode_transcript(raw)
+        self.assertEqual(text, "café — it's great, 100% real")
+        self.assertFalse(used_fallback)
+
+    def test_utf8_with_bom_strips_the_bom_no_fallback(self):
+        # Windows Notepad's "UTF-8" save option writes a byte-order-mark prefix. A plain
+        # "utf-8" decode would leave "﻿" stuck to the first word; utf-8-sig strips it.
+        raw = "hey everyone, welcome back".encode("utf-8-sig")
+        text, used_fallback = decode_transcript(raw)
+        self.assertEqual(text, "hey everyone, welcome back")
+        self.assertFalse(used_fallback)
+
+    def test_windows_ansi_bytes_fall_back_to_cp1252_and_recover_the_real_text(self):
+        # The real-world case this function exists for: a creator pastes a transcript into
+        # Notepad and saves with its ANSI default, not UTF-8. The old behaviour (UTF-8 decode
+        # with errors="replace") didn't crash - it silently turned the curly apostrophe and
+        # em dash into "�", corrupting the creator's own words with no warning. This must
+        # recover the real text instead, and say it had to fall back.
+        raw = "It’s a tricky topic — especially for new creators".encode("cp1252")
+        text, used_fallback = decode_transcript(raw)
+        self.assertEqual(text, "It’s a tricky topic — especially for new creators")
+        self.assertTrue(used_fallback)
+
+    def test_byte_undefined_in_cp1252_does_not_crash(self):
+        # A handful of byte values (0x81 among them) aren't assigned any character in
+        # cp1252 either. A corrupt or mixed-encoding file shouldn't crash the whole ingest
+        # run - it should still come back as text (with a replacement character where the
+        # undefined byte was) rather than raising.
+        text, used_fallback = decode_transcript(b"hello \x81 world")
+        self.assertEqual(text, "hello � world")
+        self.assertTrue(used_fallback)
 
 
 class TestChunkWords(unittest.TestCase):
