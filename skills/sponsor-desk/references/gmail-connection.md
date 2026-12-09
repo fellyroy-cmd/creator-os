@@ -15,7 +15,9 @@ something this script does today.
 **All providers below use the same idea:** an app password, not your real login password, that only works
 for this one connection and can be revoked any time without touching your main account. **Secrets live in
 `.env`, never in `creator/profile.md` or `creator/rate-card.md`** — those files get shared, pasted into
-chats and committed to git, `.env` doesn't (it's in `.gitignore` from this repo's first commit).
+chats and committed to git, `.env` doesn't (it's in `.gitignore` from this repo's first commit). Copy
+[`.env.example`](../../../.env.example) in the repo root to `.env` first — it already has the right line
+names for every provider below, commented out, ready to fill in.
 
 ## Gmail
 

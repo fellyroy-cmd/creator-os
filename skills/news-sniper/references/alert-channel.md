@@ -17,6 +17,9 @@ SMTP_HOST=...  SMTP_USER=...  SMTP_PASSWORD=...
 If you find a token or webhook URL in the profile, move it to `.env`, replace it with "yes" in the profile,
 check `.env` is listed in `.gitignore`, and tell the creator you did. Never print a secret back in chat.
 
+[`.env.example`](../../../.env.example) in the repo root already has these line names commented out —
+point the creator there first rather than having them type the names from scratch.
+
 `scripts/send_alert.py` exists and handles all three channels — run it instead of posting anything yourself:
 
 ```

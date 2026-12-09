@@ -39,6 +39,13 @@ Then start a **new** session (plugins load when a session starts), open a folder
 /creator-os:setup
 ```
 
+## Optional settings
+
+Every skill works with zero setup. A few go further if you fill in a key or two: `--smart` answers in
+chat-with-channel, reading your own inbox in sponsor-desk, or scheduled alerts in news-sniper. Copy
+[`.env.example`](.env.example) to `.env` in your project folder and uncomment only the lines you want —
+`.env` never gets committed (it's in `.gitignore` from this repo's first commit).
+
 ## How it works
 
 Setup writes one file, `creator/profile.md`: your niche, audience, voice, platforms, pillars and call-to-action.

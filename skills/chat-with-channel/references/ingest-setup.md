@@ -74,8 +74,9 @@ python scripts/answer_question.py "what's my take on pricing a first sponsorship
 ```
 
 By default the answer is stitched word-for-word from your own transcripts — no paid API, nothing leaves
-your computer. If you'd rather it read as one natural sentence or two instead of quotes, set
-`ANTHROPIC_API_KEY=...` in your own `.env` and add `--smart`:
+your computer. If you'd rather it read as one natural sentence or two instead of quotes, copy
+[`.env.example`](../../../.env.example) in the repo root to `.env`, uncomment `ANTHROPIC_API_KEY=` and fill
+it in, then add `--smart`:
 
 ```
 python scripts/answer_question.py "what's my take on pricing a first sponsorship" --smart
