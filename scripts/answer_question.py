@@ -33,7 +33,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from search_transcripts import keywords, search  # noqa: E402  (needs sys.path set first)
+from search_transcripts import INDEX_PATH, keywords, search  # noqa: E402  (needs sys.path set first)
 
 CLAUDE_API_URL = "https://api.anthropic.com/v1/messages"
 CLAUDE_MODEL = "claude-3-5-haiku-20241022"
@@ -234,7 +234,26 @@ def main():
             f"specific word, e.g. \"what's my take on pricing\" instead of \"what did I say\"."
         )
 
-    result = answer(args.query, args.top, args.smart)
+    if not INDEX_PATH.exists():
+        # Without this check, search() (via load_passages()) returns [] whether the index is
+        # missing entirely or it exists and genuinely has no match - and stitch_answer()/
+        # smart_answer() print the identical "you haven't said anything about X yet" message
+        # either way. That's misleading in the exact same shape as search_transcripts.py's own
+        # missing-index check one script over: a brand-new creator who runs this before ever
+        # running ingest_transcripts.py gets told their content doesn't cover the topic, when
+        # really there's no index to search at all. Same message and exit code as that script's
+        # check, so the two scripts behave identically at this boundary.
+        print(f"No index found at {INDEX_PATH.relative_to(ROOT)}. Run "
+              f"scripts/ingest_transcripts.py first to build one from your transcripts.")
+        sys.exit(1)
+
+    try:
+        result = answer(args.query, args.top, args.smart)
+    except ValueError as error:
+        # load_passages() raises this for a corrupted index.jsonl (invalid JSON on some line) -
+        # same failure search_transcripts.py already catches and prints cleanly one script over.
+        print(error)
+        sys.exit(1)
 
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
